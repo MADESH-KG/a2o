@@ -60,7 +60,8 @@ module tri_st_rot_dec(
    ex1_sra_dw,
    ex1_sra_wd,
    ex1_log_fcn,
-   ex1_sel_rot_log
+   ex1_sel_rot_log,
+   ex1_extswsli
 );
    input [0:31] i;
 
@@ -99,6 +100,7 @@ module tri_st_rot_dec(
    output [0:3] ex1_log_fcn;
 
    output       ex1_sel_rot_log;
+   output       ex1_extswsli;
 
    wire         cmp_byt;
    wire         rotlw;
@@ -202,6 +204,7 @@ module tri_st_rot_dec(
    wire         rld_imi;
    wire         sh_lft_imm_dw;
    wire         sh_lft_imm;
+   wire         extswsli;
    wire         sh_rgt_imm_dw;
    wire         sh_rgt_imm;
    wire         rotld_en_mbgtme;
@@ -292,8 +295,14 @@ module tri_st_rot_dec(
    assign wd_if_sh = x31 & f2_xxx0x;
    assign xtd_log = x31 & f2_111xx;
 
-   assign sh_lft_imm_dw = 0;
+   // EXTSWSLI - Extend Sign Word and Shift Left Immediate
+   assign extswsli = (i[0:5] == 6'b011111) &&
+                     (i[21:29] == 9'b110111101);
+   assign ex1_extswsli = extswsli;
+
+   assign sh_lft_imm_dw = extswsli;
    assign sh_lft_imm = 0;
+
    assign sh_rgt_imm_dw = x31 & i[21] & i[25] & i[29];
    assign sh_rgt_imm = x31 & i[21] & i[25];
 
@@ -311,7 +320,7 @@ module tri_st_rot_dec(
    assign ex1_zm_ins = (isel) | (cmp_byt) | (xtd_log) | (imm_log) | (op_sgn_xtd) | (prtyw) | (prtyd);		// sgn extends
 
    // (only needs to be correct when shifting)
-   assign ex1_sh_right = sh_rgt;
+   assign ex1_sh_right = sh_rgt & (~extswsli);
 
    assign sh_word_int = (rotlw) | (wd_if_sh);
 
@@ -372,7 +381,7 @@ module tri_st_rot_dec(
    assign sel_ins_me_lo_dw = rld_cr | rld_icr;
 
    assign sel_ins_amt_lo = rld_ic | rld_imi | sh_lft_rb;
-   assign sel_ins_amt_hi = rld_ic | rld_imi | sh_lft_rb_dw;
+   assign sel_ins_amt_hi = rld_ic | rld_imi | sh_lft_rb_dw | extswsli;
    assign sel_ins_me_hi = rld_cr | rld_icr;
 
    assign ex1_use_me_rb_hi = (sh_lft_rb_dw);
@@ -399,7 +408,7 @@ module tri_st_rot_dec(
 
    assign ex1_use_mb_rb_lo = sh_rgt_rb;
    assign ex1_use_mb_rb_hi = sh_rgt_rb_dw;
-   assign ex1_use_mb_ins_hi = rld_cl | rld_icl | rld_imi | rld_ic | rotlw | sh_rgt_imm_dw | wd_if_sh;
+   assign ex1_use_mb_ins_hi = rld_cl | rld_icl | rld_imi | rld_ic | rotlw | sh_rgt_imm_dw | wd_if_sh | extswsli;
    assign ex1_use_mb_ins_lo = rld_cl | rld_icl | rld_imi | rld_ic | rotlw | sh_rgt_imm;
 
    //---------------------------------------------

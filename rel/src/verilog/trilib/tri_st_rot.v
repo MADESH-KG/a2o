@@ -133,6 +133,8 @@ module tri_st_rot(
    wire [0:3]            ex2_log_fcn_q;		// input=>ex2_log_fcn_d                ,act=>ex1_act
    wire [0:3]            ex2_log_fcn_d;
    wire                  ex2_sel_rot_log_q;		// input=>ex1_sel_rot_log              ,act=>ex1_act
+   wire                  ex1_extswsli;
+   wire                  ex2_extswsli_q;
    wire                  ex3_sh_word_q;		// input=>ex2_sh_word_q(1)             ,act=>ex2_act_q
    wire [0:63]           ex3_rotate_b_q;		//                                      act=>ex2_act_q
    wire [0:63]           ex2_result;
@@ -176,7 +178,8 @@ module tri_st_rot(
    localparam            ex2_sra_dw_offset = ex2_sra_wd_offset + 1;
    localparam            ex2_log_fcn_offset = ex2_sra_dw_offset + 1;
    localparam            ex2_sel_rot_log_offset = ex2_log_fcn_offset + 4;
-   localparam            ex3_sh_word_offset = ex2_sel_rot_log_offset + 1;
+   localparam            ex2_extswsli_offset = ex2_sel_rot_log_offset + 1;
+   localparam            ex3_sh_word_offset = ex2_extswsli_offset + 1;
    localparam            ex3_rotate_b_offset = ex3_sh_word_offset + 1;
    localparam            ex3_result_b_offset = ex3_rotate_b_offset + 64;
    localparam            ex3_mask_b_offset = ex3_result_b_offset + 64;
@@ -221,6 +224,7 @@ module tri_st_rot(
    wire [0:63]           ex2_ins_rs0;
    wire [0:63]           ex2_ins_rs1;
    wire [0:63]           ex2_rot_rs0;
+   wire [0:63]           ex2_rot_rs0_ext;
    wire [57:63]          ex2_rot_rs1;
    wire [0:63]           ex3_result_q;
    wire [0:63]           ex3_rotate_q;
@@ -261,6 +265,9 @@ module tri_st_rot(
    assign ex2_ins_rs0 = (~ex2_rs0_b);
    assign ex2_ins_rs1 = (~ex2_rs1_b);
    assign ex2_rot_rs0 = (~ex2_rs0_b);
+   assign ex2_rot_rs0_ext = ex2_extswsli_q ?
+                         {{32{ex2_rot_rs0[32]}}, ex2_rot_rs0[32:63]} :
+                         ex2_rot_rs0;
    assign ex2_rot_rs1 = (~ex2_rs1_b[57:63]);
 
    //-------------------------------------------------------------------
@@ -297,7 +304,8 @@ module tri_st_rot(
       .ex1_sra_dw(ex1_sra_dw),
       .ex1_sra_wd(ex1_sra_wd),
       .ex1_log_fcn(ex1_log_fcn),
-      .ex1_sel_rot_log(ex1_sel_rot_log)
+      .ex1_sel_rot_log(ex1_sel_rot_log),
+      .ex1_extswsli(ex1_extswsli)
    );
 
    assign ex1_sh_right_vec = {3{ex1_sh_right}};
@@ -374,7 +382,7 @@ module tri_st_rot(
       .word(ex2_sh_word_q),
       .right(ex2_sh_right_q),
       .amt(ex2_sh_amt),
-      .data_i(ex2_rot_rs0),
+      .data_i(ex2_rot_rs0_ext),
       .res_rot(ex2_rotate)
    );
 
@@ -1001,6 +1009,23 @@ module tri_st_rot(
       .scout(sov[ex2_sel_rot_log_offset]),
       .din(ex1_sel_rot_log),
       .dout(ex2_sel_rot_log_q)
+   );
+   tri_rlmlatch_p #(.INIT(0), .NEEDS_SRESET(1)) ex2_extswsli_latch(
+      .nclk(nclk),
+      .vd(vdd),
+      .gd(gnd),
+      .act(ex1_act),
+      .force_t(func_sl_force),
+      .d_mode(d_mode_dc),
+      .delay_lclkr(delay_lclkr_dc),
+      .mpw1_b(mpw1_dc_b),
+      .mpw2_b(mpw2_dc_b),
+      .thold_b(func_sl_thold_0_b),
+      .sg(sg_0),
+      .scin(siv[ex2_extswsli_offset]),
+      .scout(sov[ex2_extswsli_offset]),
+      .din(ex1_extswsli),
+      .dout(ex2_extswsli_q)
    );
 
    tri_rlmlatch_p #(.INIT(0), .NEEDS_SRESET(1)) ex3_sh_word_latch(
